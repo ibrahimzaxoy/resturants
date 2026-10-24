@@ -32,6 +32,21 @@ You can also set the address manually in *Admin → Settings → Public address*
 
 To start again from scratch, stop the server and delete the `data/` folder (it holds the database and uploaded images).
 
+## Backups
+
+The server saves a copy of the database to `backups/` when it starts and then once a day while it runs. It keeps the newest 30 copies and deletes older ones. Uploaded images are copied to `backups/uploads/`.
+Run `npm run backup` to make one right away, for example before an update.
+
+**Optional second copy (USB drive or cloud folder):** create a file named `.env` next to `server.js` containing:
+
+```
+BACKUP_COPY_DIR=E:\restaurant-backups
+```
+
+Every backup is then also copied there (it also keeps 30). If the drive is not plugged in, that copy is skipped and the local backup still runs. A OneDrive or Google Drive folder works too.
+
+**To restore:** stop the server, delete `data/restaurant.db`, `data/restaurant.db-wal` and `data/restaurant.db-shm`, copy the backup you want to `data/restaurant.db`, then start the server again. To restore images, copy `backups/uploads/` back to `data/uploads/`.
+
 ## How the flow works
 
 ```
@@ -117,6 +132,8 @@ server.js            Express + Socket.IO entry point
 src/db.js            SQLite schema + demo seed data
 src/routes/*.js      API: auth, public (customer), waiter, kitchen, admin
 src/realtime.js      live updates between screens
+src/backup.js        daily backups (+ optional USB copy)
 public/*.html, js/   the four screens (plain HTML/JS, no build step)
 data/                database + uploaded images (created at runtime)
+backups/             daily database backups (created at runtime)
 ```

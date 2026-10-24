@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "node --no-warnings server.js",
-    "dev": "node --no-warnings --watch server.js"
+    "dev": "node --no-warnings --watch server.js",
+    "backup": "node --no-warnings src/backup.js"
   },
   "engines": {
     "node": ">=22.13"

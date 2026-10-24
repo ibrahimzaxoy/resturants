@@ -1,3 +1,6 @@
+// Optional settings such as BACKUP_COPY_DIR can live in a .env file next to this one.
+try { process.loadEnvFile(); } catch {}
+
 const http = require('http');
 const path = require('path');
 const express = require('express');
@@ -5,6 +8,7 @@ require('./src/db');
 const { loadUser } = require('./src/auth');
 const realtime = require('./src/realtime');
 const themes = require('./src/themes');
+const backup = require('./src/backup');
 const { requestLang, translate } = require('./src/i18n');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -14,6 +18,7 @@ const app = express();
 const server = http.createServer(app);
 realtime.init(server);
 themes.watch(realtime.notify.settings);
+backup.schedule();
 
 app.use(express.json({ limit: '6mb' }));
 app.use(loadUser);
