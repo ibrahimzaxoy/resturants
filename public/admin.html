@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="admin">
+    <nav class="sidebar" id="nav">
+      <div id="brand"></div>
+      <a class="nav-link" data-page="dashboard"><span class="ico">📊</span><span data-t="navDashboard"></span></a>
+      <a class="nav-link" data-page="orders"><span class="ico">🧾</span><span data-t="navOrders"></span></a>
+      <a class="nav-link" data-page="tables"><span class="ico">🪑</span><span data-t="navTables"></span></a>
+      <a class="nav-link" data-page="categories"><span class="ico">🗂️</span><span data-t="navCategories"></span></a>
+      <a class="nav-link" data-page="products"><span class="ico">🍽️</span><span data-t="navProducts"></span></a>
+      <a class="nav-link" data-page="users"><span class="ico">👥</span><span data-t="navUsers"></span></a>
+      <a class="nav-link" data-page="themes"><span class="ico">🎨</span><span data-t="navThemes"></span></a>
+      <a class="nav-link" data-page="settings"><span class="ico">⚙️</span><span data-t="navSettings"></span></a>
+      <div class="nav-sep"></div>
+      <a class="nav-link" href="/waiter" target="_blank"><span class="ico">📱</span><span data-t="navWaiter"></span></a>
+      <a class="nav-link" href="/kitchen" target="_blank"><span class="ico">🔥</span><span data-t="navKitchen"></span></a>
+      <div class="spacer"></div>
+      <button class="nav-link" data-lang-toggle><span class="ico">🌐</span><span data-t="otherLanguage"></span></button>
+      <button class="nav-link" id="logout"><span class="ico flip-rtl">↩</span><span data-t="logOut"></span></button>
+    </nav>
+    <main class="main" id="main"></main>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/decorations.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

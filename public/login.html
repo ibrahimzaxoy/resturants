@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff login</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="login-page">
+    <form class="card pad login-card stack" id="form">
+      <div id="brand"></div>
+      <p class="muted small" style="text-align:center;margin-top:0" data-t="staffLogin"></p>
+      <label class="field"><span data-t="username"></span><input name="username" autocomplete="username" required></label>
+      <label class="field"><span data-t="password"></span><input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary block lg" type="submit" data-t="logIn"></button>
+      <div style="text-align:center" id="lang"></div>
+    </form>
+  </main>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      await App.loadSettings().catch(() => {});
+      I18N.translatePage();
+      document.getElementById('brand').innerHTML = App.brandHtml();
+      document.getElementById('lang').innerHTML = I18N.toggleHtml();
+      document.title = `${App.restaurantName()} · ${t('staffLogin')}`;
+      const next = new URLSearchParams(location.search).get('next');
+      // Already logged in? Go straight to the right screen.
+      try {
+        const me = await fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null));
+        if (me) location.href = next || me.home;
+      } catch { /* not logged in */ }
+
+      document.getElementById('form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          const { home } = await App.api('POST', '/api/auth/login', { username: f.username.value, password: f.password.value });
+          location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : home;
+        } catch (err) {
+          App.toast(err.message, 'error');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

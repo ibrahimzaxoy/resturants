@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitchen</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="kds">
+    <header class="topbar">
+      <div id="brand"></div>
+      <div class="chips" id="stations">
+        <button class="chip" data-station="" data-t="all"></button>
+        <button class="chip" data-station="kitchen">🔥 <span data-t="kitchen"></span></button>
+        <button class="chip" data-station="bar">🥤 <span data-t="bar"></span></button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn sm" id="sound"></button>
+      <button class="btn sm" id="stock" data-t="outOfStockTitle"></button>
+      <span class="clock" id="clock"></span>
+      <button class="btn sm ghost lang-btn" data-lang-toggle data-t="otherLanguage"></button>
+      <button class="btn sm ghost" id="logout" data-t="logOut"></button>
+    </header>
+    <div class="board">
+      <section class="col"><div class="col-head">🆕 <span data-t="colNew"></span> <span class="badge danger" id="n-new">0</span></div><div class="col-body" id="c-new"></div></section>
+      <section class="col"><div class="col-head">🔥 <span data-t="colPreparing"></span> <span class="badge warn" id="n-cooking">0</span></div><div class="col-body" id="c-cooking"></div></section>
+      <section class="col"><div class="col-head">✅ <span data-t="colReady"></span> <span class="badge ok" id="n-done">0</span></div><div class="col-body" id="c-done"></div></section>
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/kitchen.js"></script>
+</body>
+</html>

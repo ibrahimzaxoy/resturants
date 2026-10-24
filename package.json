@@ -1,0 +1,19 @@
+{
+  "name": "restaurant-manager",
+  "version": "1.0.0",
+  "description": "In-restaurant management system: admin panel, waiter app, kitchen display and QR table menu",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  }
+}

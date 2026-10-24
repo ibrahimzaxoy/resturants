@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Waiter</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="btn icon ghost hidden" id="back" aria-label="Back"><span class="flip-rtl">←</span></button>
+    <div id="title" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+    <button class="btn icon ghost icon-btn" id="calls-btn" aria-label="Customer calls">🔔<span class="dotcount hidden" id="calls-count"></span></button>
+    <button class="btn sm ghost lang-btn" data-lang-toggle data-t="otherLanguage"></button>
+    <button class="btn sm ghost" id="logout" data-t="logOut"></button>
+  </header>
+  <main class="waiter" id="view"></main>
+  <div class="bottom-bar hidden" id="bar"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/waiter.js"></script>
+</body>
+</html>
