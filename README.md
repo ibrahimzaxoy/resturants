@@ -26,6 +26,7 @@ You can also set the address manually in *Admin → Settings → Public address*
 
 Each demo account must choose its own password at its first login before it can use anything. The same happens when an admin creates a user or resets someone's password in Admin → Users. Passwords need at least 6 characters.
 After 5 wrong passwords for one account from the same device (or 20 wrong passwords from one device in total), that device has to wait 15 minutes.
+A login ends after 7 days without use, so screens used every day stay logged in. For a lost or stolen phone, use **Log out devices** next to the user in Admin → Users. Changing a password also logs that user out everywhere else.
 
 | Role | Username | Password |
 |---|---|---|

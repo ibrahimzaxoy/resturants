@@ -124,6 +124,8 @@ addColumn('products', 'description_ar', "TEXT NOT NULL DEFAULT ''");
 addColumn('order_items', 'name_ar', "TEXT NOT NULL DEFAULT ''");
 // Set for new or admin-reset accounts; the user must pick their own password before using the system.
 addColumn('users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
+// Last request made with this session; empty means "not used since login" (created_at applies).
+addColumn('sessions', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
 
 // Visual themes (seasonal or custom). Dates are 'YYYY-MM-DD'; with repeat_yearly only month-day counts.
 db.exec(`

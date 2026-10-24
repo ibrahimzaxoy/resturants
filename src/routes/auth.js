@@ -1,7 +1,7 @@
 const express = require('express');
 const { db, newToken } = require('../db');
 const { hashPassword, verifyPassword, MIN_PASSWORD } = require('../passwords');
-const { COOKIE, parseCookies } = require('../auth');
+const { COOKIE, COOKIE_MAX_AGE, parseCookies } = require('../auth');
 const { HttpError } = require('../errors');
 
 const router = express.Router();
@@ -54,7 +54,7 @@ router.post('/login', (req, res) => {
 
   const token = newToken(32);
   db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, user.id);
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 30 });
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', maxAge: COOKIE_MAX_AGE });
   res.json({
     user: { id: user.id, name: user.name, role: user.role, mustChangePassword: user.must_change_password },
     home: HOME[user.role],

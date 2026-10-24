@@ -225,6 +225,7 @@ const RESOURCES = {
       ['username', (r) => esc(r.username)],
       ['role', (r) => `<span class="badge ${{ admin: 'primary', waiter: 'info', kitchen: 'warn' }[r.role]}">${esc(t(`role_${r.role}`))}</span>`],
       ['colStatus', (r) => (r.active ? `<span class="badge ok">${t('active')}</span>` : `<span class="badge">${t('disabled')}</span>`)],
+      ['colDevices', (r) => String(r.devices || 0)],
     ],
     fields: [
       { name: 'name', label: 'fullName', required: true },
@@ -263,7 +264,7 @@ async function renderResource(key) {
     const visible = rows.filter((r) => (!q || `${r.name} ${r.name_ar || ''}`.toLowerCase().includes(q)) && (!cat || String(r.category_id) === cat));
     document.getElementById('rows').innerHTML = visible.length ? visible.map((r) => `
       <tr>${R.columns.map(([, fn]) => `<td>${fn(r)}</td>`).join('')}
-        <td class="actions"><button class="btn sm" data-edit="${r.id}">${t('edit')}</button> <button class="btn sm ghost" data-del="${r.id}">${t('delete')}</button></td>
+        <td class="actions">${key === 'users' && r.devices ? `<button class="btn sm ghost" data-kick="${r.id}">${t('logoutDevices')}</button> ` : ''}<button class="btn sm" data-edit="${r.id}">${t('edit')}</button> <button class="btn sm ghost" data-del="${r.id}">${t('delete')}</button></td>
       </tr>`).join('') : `<tr><td colspan="${R.columns.length + 1}" class="empty">${t('nothingYet')}</td></tr>`;
   };
   const reload = async () => { rows = await api('GET', R.endpoint); draw(); };
@@ -289,13 +290,23 @@ async function renderResource(key) {
     openForm(null);
   };
   main.onclick = async (e) => {
-    const el = e.target.closest('[data-edit],[data-del],[data-qr],#print-qr');
+    const el = e.target.closest('[data-edit],[data-del],[data-kick],[data-qr],#print-qr');
     if (!el) return;
     if (el.dataset.edit) openForm(rows.find((r) => String(r.id) === el.dataset.edit));
     if (el.dataset.del) {
       const row = rows.find((r) => String(r.id) === el.dataset.del);
       if (!(await App.confirm(t('deleteThing', { thing: singular }), t('deleteWarn', { name: loc(row, 'name') }), t('delete'), 'danger'))) return;
       try { await api('DELETE', `${R.endpoint}/${row.id}`); toast(t('deleted'), 'ok'); await reload(); } catch (err) { toast(err.message, 'error'); }
+    }
+    if (el.dataset.kick) {
+      const row = rows.find((r) => String(r.id) === el.dataset.kick);
+      if (!(await App.confirm(t('logoutDevicesTitle'), t('logoutDevicesWarn', { name: row.name }), t('logoutDevices'), 'danger'))) return;
+      try {
+        const { devices, self } = await api('POST', `${R.endpoint}/${row.id}/logout-all`);
+        if (self) { location.href = '/login'; return; }
+        toast(t('loggedOutDevices', { n: devices }), 'ok');
+        await reload();
+      } catch (err) { toast(err.message, 'error'); }
     }
     if (el.dataset.qr) showQr(rows.find((r) => String(r.id) === el.dataset.qr), reload);
     if (el.id === 'print-qr') printQrSheet();

@@ -7,7 +7,7 @@ const QRCode = require('qrcode');
 const { db, newToken, getSettings, DEFAULT_SETTINGS, SECRET_SETTINGS } = require('../db');
 const aiImage = require('../ai-image');
 const themes = require('../themes');
-const { requireRole } = require('../auth');
+const { requireRole, SESSION_ALIVE } = require('../auth');
 const { hashPassword, MIN_PASSWORD } = require('../passwords');
 const { HttpError } = require('../errors');
 const { orderWithItems } = require('../orders');
@@ -176,7 +176,8 @@ crud('/users', {
     role: { type: 'string', required: true, oneOf: ['admin', 'waiter', 'kitchen'], label: 'f_role' },
     active: { type: 'bool', default: 1 },
   },
-  listSql: 'SELECT * FROM users ORDER BY role, name',
+  listSql: `SELECT u.*, (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND ${SESSION_ALIVE}) AS devices
+    FROM users u ORDER BY role, name`,
   hide: ['password_hash'],
   beforeSave: (data, existing, body, req) => {
     const password = String(body.password || '');
@@ -197,6 +198,14 @@ crud('/users', {
       throw new HttpError(400, 'lastAdmin');
     }
   },
+});
+
+// Ends every session of a user, e.g. for a lost phone. Includes the admin's own when it is their account.
+router.post('/users/:id/logout-all', (req, res) => {
+  const user = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(req.params.id));
+  if (!user) throw new HttpError(404, 'notFound');
+  const { changes } = db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+  res.json({ ok: true, devices: changes, self: user.id === req.user.id });
 });
 
 // ---------- themes ----------
