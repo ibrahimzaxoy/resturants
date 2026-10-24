@@ -14,4 +14,6 @@ function verifyPassword(password, stored) {
   return expected.length === candidate.length && crypto.timingSafeEqual(candidate, expected);
 }
 
-module.exports = { hashPassword, verifyPassword };
+const MIN_PASSWORD = 6;
+
+module.exports = { hashPassword, verifyPassword, MIN_PASSWORD };

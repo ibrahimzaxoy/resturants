@@ -8,7 +8,7 @@ const { db, newToken, getSettings, DEFAULT_SETTINGS, SECRET_SETTINGS } = require
 const aiImage = require('../ai-image');
 const themes = require('../themes');
 const { requireRole } = require('../auth');
-const { hashPassword } = require('../passwords');
+const { hashPassword, MIN_PASSWORD } = require('../passwords');
 const { HttpError } = require('../errors');
 const { orderWithItems } = require('../orders');
 const { notify } = require('../realtime');
@@ -180,12 +180,14 @@ crud('/users', {
   hide: ['password_hash'],
   beforeSave: (data, existing, body, req) => {
     const password = String(body.password || '');
-    if (!existing && password.length < 4) throw new HttpError(400, 'passwordShort');
-    if (existing && password && password.length < 4) throw new HttpError(400, 'passwordShort');
+    if (!existing && password.length < MIN_PASSWORD) throw new HttpError(400, 'passwordShort', { n: MIN_PASSWORD });
+    if (existing && password && password.length < MIN_PASSWORD) throw new HttpError(400, 'passwordShort', { n: MIN_PASSWORD });
     if (existing && req && existing.id === req.user.id && (data.active === 0 || (data.role && data.role !== 'admin'))) {
       throw new HttpError(400, 'selfDemote');
     }
-    const extra = password ? { password_hash: hashPassword(password) } : {};
+    // A password the admin sets for someone else is temporary: that person picks their own at next login.
+    const self = existing && req && existing.id === req.user.id;
+    const extra = password ? { password_hash: hashPassword(password), must_change_password: self ? 0 : 1 } : {};
     if (existing && (data.active === 0 || password)) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(existing.id);
     return extra;
   },

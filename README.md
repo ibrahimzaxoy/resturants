@@ -22,7 +22,10 @@ The console prints the address other devices should use, for example `http://192
 Give this computer a **fixed IP address** in your router, otherwise the printed QR codes stop working when its IP changes.
 You can also set the address manually in *Admin → Settings → Public address*.
 
-### Demo logins (created on first start; change them in Admin → Users)
+### Demo logins (created on first start)
+
+Each demo account must choose its own password at its first login before it can use anything. The same happens when an admin creates a user or resets someone's password in Admin → Users. Passwords need at least 6 characters.
+After 5 wrong passwords for one account from the same device (or 20 wrong passwords from one device in total), that device has to wait 15 minutes.
 
 | Role | Username | Password |
 |---|---|---|

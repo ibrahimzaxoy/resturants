@@ -18,6 +18,10 @@ const App = (() => {
       location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
       throw new Error(t('pleaseLogIn'));
     }
+    if (res.status === 403 && data && data.code === 'mustChangePassword') {
+      location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      throw new Error(data.error);
+    }
     if (!res.ok) {
       const err = new Error((data && data.error) || t('requestFailed', { status: res.status }));
       err.status = res.status;
@@ -125,6 +129,10 @@ const App = (() => {
 
   async function requireUser(...roles) {
     const { user } = await api('GET', '/api/auth/me');
+    if (user.mustChangePassword) {
+      location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      throw new Error('Must change password');
+    }
     if (user.role !== 'admin' && !roles.includes(user.role)) {
       location.href = '/login';
       throw new Error('Wrong role');

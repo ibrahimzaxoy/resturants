@@ -10,7 +10,7 @@ function init(httpServer) {
   io = new Server(httpServer);
   io.on('connection', (socket) => {
     const user = userFromCookieHeader(socket.handshake.headers.cookie);
-    if (user) {
+    if (user && !user.mustChangePassword) {
       socket.join(`staff:${user.role}`);
       if (user.role === 'admin') ['waiter', 'kitchen'].forEach((r) => socket.join(`staff:${r}`));
     }

@@ -9,12 +9,23 @@
 <body>
   <main class="login-page">
     <form class="card pad login-card stack" id="form">
-      <div id="brand"></div>
+      <div class="brand-slot"></div>
       <p class="muted small" style="text-align:center;margin-top:0" data-t="staffLogin"></p>
       <label class="field"><span data-t="username"></span><input name="username" autocomplete="username" required></label>
       <label class="field"><span data-t="password"></span><input name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn primary block lg" type="submit" data-t="logIn"></button>
-      <div style="text-align:center" id="lang"></div>
+      <div style="text-align:center" class="lang-slot"></div>
+    </form>
+    <!-- Shown instead of the login form while the account still has a temporary or demo password. -->
+    <form class="card pad login-card stack hidden" id="change">
+      <div class="brand-slot"></div>
+      <h2 style="text-align:center;margin:0" data-t="newPasswordTitle"></h2>
+      <p class="muted small" style="text-align:center;margin-top:0" data-t="newPasswordHint"></p>
+      <label class="field" id="currentField"><span data-t="currentPassword"></span><input name="current" type="password" autocomplete="current-password"></label>
+      <label class="field"><span data-t="newPassword"></span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label class="field"><span data-t="repeatPassword"></span><input name="repeat" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button class="btn primary block lg" type="submit" data-t="savePassword"></button>
+      <button class="btn block" type="button" id="changeLogout" data-t="logOut"></button>
     </form>
   </main>
   <script src="/js/i18n.js"></script>
@@ -23,26 +34,62 @@
     (async () => {
       await App.loadSettings().catch(() => {});
       I18N.translatePage();
-      document.getElementById('brand').innerHTML = App.brandHtml();
-      document.getElementById('lang').innerHTML = I18N.toggleHtml();
+      document.querySelectorAll('.brand-slot').forEach((el) => { el.innerHTML = App.brandHtml(); });
+      document.querySelector('.lang-slot').innerHTML = I18N.toggleHtml();
       document.title = `${App.restaurantName()} · ${t('staffLogin')}`;
       const next = new URLSearchParams(location.search).get('next');
+      const goOn = (home) => { location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : home; };
+      const loginForm = document.getElementById('form');
+      const changeForm = document.getElementById('change');
+
+      // The password just typed at login is the current one, so it is not asked for again.
+      let knownCurrent = null;
+      function showChange(home, current) {
+        knownCurrent = current;
+        document.getElementById('currentField').classList.toggle('hidden', current != null);
+        changeForm.current.required = current == null;
+        changeForm.dataset.home = home;
+        loginForm.classList.add('hidden');
+        changeForm.classList.remove('hidden');
+        (current == null ? changeForm.current : changeForm.password).focus();
+      }
+
       // Already logged in? Go straight to the right screen.
       try {
         const me = await fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null));
-        if (me) location.href = next || me.home;
+        if (me && me.user.mustChangePassword) showChange(me.home, null);
+        else if (me) goOn(me.home);
       } catch { /* not logged in */ }
 
-      document.getElementById('form').addEventListener('submit', async (e) => {
+      loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = e.target;
         try {
-          const { home } = await App.api('POST', '/api/auth/login', { username: f.username.value, password: f.password.value });
-          location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : home;
+          const { user, home } = await App.api('POST', '/api/auth/login', { username: f.username.value, password: f.password.value });
+          if (user.mustChangePassword) showChange(home, f.password.value);
+          else goOn(home);
         } catch (err) {
           App.toast(err.message, 'error');
         }
       });
+
+      changeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        if (f.password.value !== f.repeat.value) return App.toast(t('passwordsDiffer'), 'error');
+        try {
+          const { home } = await App.api('POST', '/api/auth/change-password', {
+            current: knownCurrent != null ? knownCurrent : f.current.value,
+            password: f.password.value,
+          });
+          App.toast(t('passwordChanged'));
+          goOn(home);
+        } catch (err) {
+          App.toast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('changeLogout').addEventListener('click', () => App.logout());
     })();
   </script>
 </body>

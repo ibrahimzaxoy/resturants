@@ -17,7 +17,7 @@ function userFromCookieHeader(header) {
   const token = parseCookies(header)[COOKIE];
   if (!token) return null;
   return db.prepare(`
-    SELECT u.id, u.name, u.username, u.role FROM sessions s
+    SELECT u.id, u.name, u.username, u.role, u.must_change_password AS mustChangePassword FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token = ? AND u.active = 1`).get(token) || null;
 }
@@ -32,6 +32,7 @@ function loadUser(req, _res, next) {
 function requireRole(...roles) {
   return (req, _res, next) => {
     if (!req.user) return next(new HttpError(401, 'notLoggedIn'));
+    if (req.user.mustChangePassword) return next(new HttpError(403, 'mustChangePassword'));
     if (req.user.role !== 'admin' && !roles.includes(req.user.role)) return next(new HttpError(403, 'forbidden'));
     next();
   };

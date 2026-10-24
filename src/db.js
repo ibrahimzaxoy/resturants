@@ -2,7 +2,7 @@ const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { hashPassword } = require('./passwords');
+const { hashPassword, verifyPassword } = require('./passwords');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -122,6 +122,8 @@ addColumn('categories', 'description_ar', "TEXT NOT NULL DEFAULT ''");
 addColumn('products', 'name_ar', "TEXT NOT NULL DEFAULT ''");
 addColumn('products', 'description_ar', "TEXT NOT NULL DEFAULT ''");
 addColumn('order_items', 'name_ar', "TEXT NOT NULL DEFAULT ''");
+// Set for new or admin-reset accounts; the user must pick their own password before using the system.
+addColumn('users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
 
 // Visual themes (seasonal or custom). Dates are 'YYYY-MM-DD'; with repeat_yearly only month-day counts.
 db.exec(`
@@ -224,7 +226,7 @@ function seed() {
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return;
 
   tx(() => {
-    const addUser = db.prepare('INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)');
+    const addUser = db.prepare('INSERT INTO users (name, username, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, 1)');
     addUser.run('Administrator', 'admin', hashPassword('admin123'), 'admin');
     addUser.run('Sara', 'waiter', hashPassword('waiter123'), 'waiter');
     addUser.run('Kitchen screen', 'kitchen', hashPassword('kitchen123'), 'kitchen');
@@ -267,6 +269,13 @@ function seed() {
 }
 
 seed();
+
+// Installs from before must_change_password existed: anyone still on a published demo password must change it.
+const DEMO_PASSWORDS = { admin: 'admin123', waiter: 'waiter123', kitchen: 'kitchen123' };
+for (const [username, password] of Object.entries(DEMO_PASSWORDS)) {
+  const user = db.prepare('SELECT id, password_hash FROM users WHERE username = ? AND must_change_password = 0').get(username);
+  if (user && verifyPassword(password, user.password_hash)) db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(user.id);
+}
 
 function getSettings() {
   const rows = db.prepare('SELECT key, value FROM settings').all();
