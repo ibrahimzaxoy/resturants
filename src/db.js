@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { hashPassword, verifyPassword } = require('./passwords');
+const { toCents } = require('./money');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -44,7 +45,7 @@ CREATE TABLE IF NOT EXISTS products (
   category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
   name        TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  price       REAL NOT NULL DEFAULT 0,
+  price       INTEGER NOT NULL DEFAULT 0, -- cents, see src/money.js
   image       TEXT NOT NULL DEFAULT '',
   available   INTEGER NOT NULL DEFAULT 1,
   active      INTEGER NOT NULL DEFAULT 1,
@@ -70,10 +71,10 @@ CREATE TABLE IF NOT EXISTS orders (
   guests         INTEGER NOT NULL DEFAULT 1,
   status         TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','paid','cancelled')),
   payment_method TEXT NOT NULL DEFAULT '',
-  subtotal       REAL NOT NULL DEFAULT 0,
-  discount       REAL NOT NULL DEFAULT 0,
-  tax            REAL NOT NULL DEFAULT 0,
-  total          REAL NOT NULL DEFAULT 0,
+  subtotal       INTEGER NOT NULL DEFAULT 0, -- cents
+  discount       INTEGER NOT NULL DEFAULT 0,
+  tax            INTEGER NOT NULL DEFAULT 0,
+  total          INTEGER NOT NULL DEFAULT 0,
   opened_at      TEXT NOT NULL DEFAULT ${NOW},
   closed_at      TEXT
 );
@@ -85,7 +86,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
   name       TEXT NOT NULL,
-  price      REAL NOT NULL,
+  price      INTEGER NOT NULL, -- cents
   qty        INTEGER NOT NULL DEFAULT 1,
   note       TEXT NOT NULL DEFAULT '',
   station    TEXT NOT NULL DEFAULT 'kitchen',
@@ -126,6 +127,47 @@ addColumn('order_items', 'name_ar', "TEXT NOT NULL DEFAULT ''");
 addColumn('users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
 // Last request made with this session; empty means "not used since login" (created_at applies).
 addColumn('sessions', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
+
+// Databases from before money was stored in cents still have REAL amount columns.
+// SQLite cannot change a column type, so each such table is rebuilt with INTEGER cents.
+const MONEY_COLUMNS = { products: ['price'], orders: ['subtotal', 'discount', 'tax', 'total'], order_items: ['price'] };
+
+function migrateMoneyToCents() {
+  const columnType = (table, column) => db.prepare(`PRAGMA table_info(${table})`).all().find((c) => c.name === column).type;
+  const todo = Object.entries(MONEY_COLUMNS).filter(([table, cols]) => columnType(table, cols[0]) === 'REAL');
+  if (!todo.length) return;
+
+  // Keep the database exactly as it was before the change.
+  const backupDir = path.join(DATA_DIR, '..', 'backups');
+  fs.mkdirSync(backupDir, { recursive: true });
+  const backupFile = path.join(backupDir, `before-cents-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+  db.prepare('VACUUM INTO ?').run(backupFile);
+
+  // Foreign keys must be off while a referenced table is dropped and recreated.
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    tx(() => {
+      for (const [table, cols] of todo) {
+        const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+        const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table);
+        let createSql = sql.replace(/^CREATE TABLE\s+"?\w+"?/i, `CREATE TABLE ${table}__cents`);
+        for (const c of cols) createSql = createSql.replace(new RegExp(`(\\b${c}\\s+)REAL\\b`), '$1INTEGER');
+        db.exec(createSql);
+        const names = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+        const values = names.map((c) => (cols.includes(c) ? `CAST(ROUND(${c} * 100) AS INTEGER)` : c));
+        db.exec(`INSERT INTO ${table}__cents (${names.join(', ')}) SELECT ${values.join(', ')} FROM ${table}`);
+        db.exec(`DROP TABLE ${table}`);
+        db.exec(`ALTER TABLE ${table}__cents RENAME TO ${table}`);
+        for (const { sql: indexSql } of indexes) db.exec(indexSql);
+      }
+      if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Foreign key check failed after money migration');
+    });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+  console.log(`Money is now stored in cents. Backup of the old database: ${backupFile}`);
+}
+migrateMoneyToCents();
 
 // Visual themes (seasonal or custom). Dates are 'YYYY-MM-DD'; with repeat_yearly only month-day counts.
 db.exec(`
@@ -263,7 +305,7 @@ function seed() {
     ];
     menu.forEach(([name, nameAr, desc, descAr, station, products], ci) => {
       const catId = addCat.run(name, nameAr, desc, descAr, station, ci).lastInsertRowid;
-      products.forEach(([pn, pnAr, pd, pdAr, price], pi) => addProd.run(catId, pn, pnAr, pd, pdAr, price, pi));
+      products.forEach(([pn, pnAr, pd, pdAr, price], pi) => addProd.run(catId, pn, pnAr, pd, pdAr, toCents(price), pi));
     });
   });
 

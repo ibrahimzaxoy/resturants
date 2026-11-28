@@ -137,6 +137,7 @@ src/db.js            SQLite schema + demo seed data
 src/routes/*.js      API: auth, public (customer), waiter, kitchen, admin
 src/realtime.js      live updates between screens
 src/backup.js        daily backups (+ optional USB copy)
+src/money.js         amounts are stored as integer cents; the API uses normal amounts
 public/*.html, js/   the four screens (plain HTML/JS, no build step)
 data/                database + uploaded images (created at runtime)
 backups/             daily database backups (created at runtime)

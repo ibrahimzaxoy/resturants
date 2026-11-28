@@ -12,6 +12,7 @@ const { hashPassword, MIN_PASSWORD } = require('../passwords');
 const { HttpError } = require('../errors');
 const { orderWithItems } = require('../orders');
 const { notify } = require('../realtime');
+const { toCents, moneyOut, ORDER_MONEY } = require('../money');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -52,8 +53,9 @@ function sqlError(err) {
 }
 
 // Registers list/create/update/delete routes for a simple table.
-function crud(route, { table, fields, listSql, beforeSave, beforeDelete, hide = [], onChange }) {
-  const clean = (row) => { if (row) hide.forEach((k) => delete row[k]); return row; };
+// `out` adjusts each row before it is sent (e.g. cents to amounts).
+function crud(route, { table, fields, listSql, beforeSave, beforeDelete, hide = [], out = (row) => row, onChange }) {
+  const clean = (row) => { if (row) hide.forEach((k) => delete row[k]); return row && out(row); };
   const getOne = (id) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(Number(id));
 
   router.get(route, (_req, res) => res.json(db.prepare(listSql).all().map(clean)));
@@ -139,8 +141,9 @@ crud('/products', {
     if (data.category_id !== undefined && !db.prepare('SELECT id FROM categories WHERE id = ?').get(data.category_id)) {
       throw new HttpError(400, 'chooseCategory');
     }
-    return {};
+    return data.price !== undefined ? { price: toCents(data.price) } : {};
   },
+  out: (row) => moneyOut(row, ['price']),
   onChange: notify.menu,
 });
 
@@ -376,7 +379,7 @@ router.get('/orders', (req, res) => {
     SELECT o.*, (SELECT COALESCE(SUM(qty),0) FROM order_items i WHERE i.order_id = o.id AND i.status != 'cancelled') AS item_count
     FROM orders o
     WHERE (o.status = 'open' OR (o.closed_at >= ? AND o.closed_at < ?)) ${status ? 'AND o.status = ?' : ''}
-    ORDER BY o.id DESC LIMIT 500`).all(from, to, ...(status ? [status] : [])));
+    ORDER BY o.id DESC LIMIT 500`).all(from, to, ...(status ? [status] : [])).map((o) => moneyOut(o, ORDER_MONEY)));
 });
 
 router.get('/orders/:id', (req, res) => {
@@ -408,7 +411,16 @@ router.get('/reports', (req, res) => {
            (SELECT COUNT(*) FROM tables) AS tables,
            (SELECT COALESCE(SUM(total),0) FROM orders WHERE status = 'open') AS open_value,
            (SELECT COUNT(*) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'open' AND i.status IN ('pending','preparing')) AS in_kitchen`).get();
-  res.json({ summary, byPayment, topProducts, byWaiter, closedTimes, cancelledItems, live });
+  const amounts = (rows, fields) => rows.map((r) => moneyOut(r, fields));
+  res.json({
+    summary: moneyOut(summary, ['revenue', 'tax', 'discounts']),
+    byPayment: amounts(byPayment, ['revenue']),
+    topProducts: amounts(topProducts, ['revenue']),
+    byWaiter: amounts(byWaiter, ['revenue']),
+    closedTimes: amounts(closedTimes, ['total']),
+    cancelledItems: moneyOut(cancelledItems, ['value']),
+    live: moneyOut(live, ['open_value']),
+  });
 });
 
 module.exports = { router };

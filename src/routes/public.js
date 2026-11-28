@@ -2,6 +2,7 @@
 const express = require('express');
 const { db, getSettings } = require('../db');
 const { openOrderForTable, orderItems } = require('../orders');
+const { moneyOut, ORDER_MONEY } = require('../money');
 const { notify } = require('../realtime');
 const { HttpError } = require('../errors');
 const { activeTheme } = require('../themes');
@@ -21,7 +22,7 @@ function menu({ includeUnavailable = false } = {}) {
     SELECT p.id, p.category_id, p.name, p.name_ar, p.description, p.description_ar, p.price, p.image, p.available
     FROM products p JOIN categories c ON c.id = p.category_id
     WHERE p.active = 1 AND c.active = 1 ${includeUnavailable ? '' : 'AND p.available = 1'}
-    ORDER BY p.sort_order, p.name`).all();
+    ORDER BY p.sort_order, p.name`).all().map((p) => moneyOut(p, ['price']));
   return { categories, products };
 }
 
@@ -44,7 +45,7 @@ router.get('/table/:token', (req, res) => {
   const openCalls = db.prepare('SELECT kind FROM calls WHERE table_id = ? AND resolved_at IS NULL').all(table.id).map((c) => c.kind);
   res.json({
     table: { name: table.name, area: table.area, status: table.status },
-    order: order ? { subtotal: order.subtotal, discount: order.discount, tax: order.tax, total: order.total, items } : null,
+    order: order ? { ...moneyOut({ subtotal: order.subtotal, discount: order.discount, tax: order.tax, total: order.total }, ORDER_MONEY), items } : null,
     openCalls,
   });
 });

@@ -3,6 +3,7 @@ const { db, tx } = require('../db');
 const { requireRole } = require('../auth');
 const { openOrderForTable, recalcOrder, orderWithItems } = require('../orders');
 const { notify } = require('../realtime');
+const { toCents, moneyOut } = require('../money');
 const { HttpError } = require('../errors');
 const { menu } = require('./public');
 
@@ -39,7 +40,7 @@ router.get('/tables', (_req, res) => {
     FROM tables t
     LEFT JOIN orders o ON o.table_id = t.id AND o.status = 'open'
     ORDER BY t.sort_order, t.name`).all();
-  res.json(tables.map((t) => ({ ...t, calls: t.calls ? t.calls.split(',') : [] })));
+  res.json(tables.map((t) => ({ ...moneyOut(t, ['total']), calls: t.calls ? t.calls.split(',') : [] })));
 });
 
 router.get('/tables/:id', (req, res) => {
@@ -129,7 +130,7 @@ router.post('/tables/:id/close', (req, res) => {
   const table = getTable(req.params.id);
   const order = requireOpenOrder(table);
   const paymentMethod = ['cash', 'card', 'other'].includes(req.body.paymentMethod) ? req.body.paymentMethod : 'cash';
-  const discount = Math.max(0, parseFloat(req.body.discount) || 0);
+  const discount = Math.max(0, toCents(parseFloat(req.body.discount) || 0));
   const stillCooking = db.prepare("SELECT COUNT(*) AS n FROM order_items WHERE order_id = ? AND status IN ('pending','preparing')").get(order.id).n;
   if (stillCooking && !req.body.force) {
     throw new HttpError(409, 'stillCooking', { n: stillCooking });
