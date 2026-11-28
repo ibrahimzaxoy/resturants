@@ -36,6 +36,18 @@ A login ends after 7 days without use, so screens used every day stay logged in.
 
 To start again from scratch, stop the server and delete the `data/` folder (it holds the database and uploaded images).
 
+## Customer notifications (web push)
+
+When customers open the QR menu, they are asked once: *"Get our offers and news as notifications?"* Customers who say yes receive your messages even when their browser is closed. Tapping a notification opens the menu in browse-only mode, so ordering and calling the waiter are not possible from home.
+
+Write the messages in **Admin → Notifications**. Each message has an English and/or Arabic text and a time, and goes out once every day at that time. For example, add a 09:00 breakfast message and a 13:30 lunch deal. Customers get the language they used on the menu. Use **Send now** for a one-off announcement. If the server was off at the scheduled time, the message is still sent when it comes back, as long as it is less than an hour late; otherwise it is skipped for that day.
+
+**Requirements:**
+- **The menu must be opened over `https://`.** Browsers refuse notifications on plain `http://192.168.x.x` addresses. The simplest setup is a free [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) from this computer to a domain you own (for example `https://menu.myrestaurant.com` → `http://localhost:3000`). Then set that address in *Admin → Settings → Public address* and reprint the QR codes.
+- The computer needs internet access to deliver the messages (through Google, Mozilla, Apple or Microsoft, depending on the customer's phone).
+- **iPhone:** notifications only work after the customer adds the menu to the home screen (Share → Add to Home Screen, iOS 16.4 or newer). Android phones work directly in Chrome.
+- With a tunnel, the staff screens can also be reached from the internet. Use strong passwords; the login limit and forced password change help here.
+
 ## Start automatically with Windows
 
 On the restaurant computer, open PowerShell **as Administrator** in this folder and run:
@@ -151,6 +163,8 @@ src/routes/*.js      API: auth, public (customer), waiter, kitchen, admin
 src/realtime.js      live updates between screens
 src/backup.js        daily backups (+ optional USB copy)
 src/money.js         amounts are stored as integer cents; the API uses normal amounts
+src/push.js          customer notifications: subscriptions + daily scheduled messages
+public/sw.js         service worker that shows notifications on the customer phone
 public/*.html, js/   the four screens (plain HTML/JS, no build step)
 data/                database + uploaded images (created at runtime)
 backups/             daily database backups (created at runtime)

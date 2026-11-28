@@ -111,6 +111,35 @@ CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- Customers' phones that allowed notifications on the QR menu (see src/push.js).
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint   TEXT NOT NULL UNIQUE,
+  p256dh     TEXT NOT NULL,
+  auth       TEXT NOT NULL,
+  lang       TEXT NOT NULL DEFAULT 'en',
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
+
+-- Messages the admin schedules, sent once a day at send_time (HH:MM, server time).
+CREATE TABLE IF NOT EXISTS push_messages (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  title        TEXT NOT NULL DEFAULT '',
+  title_ar     TEXT NOT NULL DEFAULT '',
+  body         TEXT NOT NULL DEFAULT '',
+  body_ar      TEXT NOT NULL DEFAULT '',
+  send_time    TEXT NOT NULL DEFAULT '10:00',
+  active       INTEGER NOT NULL DEFAULT 1,
+  last_sent_on TEXT NOT NULL DEFAULT ''
+);
+
+-- The server's push key pair, kept out of settings so it is never sent to a browser.
+CREATE TABLE IF NOT EXISTS push_keys (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),
+  public_key  TEXT NOT NULL,
+  private_key TEXT NOT NULL
+);
 `);
 
 // Columns added after the first version; existing databases get them on start-up.

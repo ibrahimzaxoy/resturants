@@ -6,6 +6,7 @@ const { moneyOut, ORDER_MONEY } = require('../money');
 const { notify } = require('../realtime');
 const { HttpError } = require('../errors');
 const { activeTheme } = require('../themes');
+const push = require('../push');
 
 const router = express.Router();
 
@@ -60,6 +61,19 @@ router.post('/table/:token/call', (req, res) => {
     notify.call({ tableId: table.id, tableName: table.name, kind });
     notify.tables();
   }
+  res.json({ ok: true });
+});
+
+// Notifications: the menu asks the customer, then registers their browser here.
+router.get('/push/key', (_req, res) => res.json({ publicKey: push.publicKey() }));
+
+router.post('/push/subscribe', (req, res) => {
+  if (!push.subscribe(req.body && req.body.subscription, req.body && req.body.lang)) throw new HttpError(400, 'badSubscription');
+  res.json({ ok: true });
+});
+
+router.post('/push/unsubscribe', (req, res) => {
+  push.unsubscribe(req.body && req.body.endpoint);
   res.json({ ok: true });
 });
 

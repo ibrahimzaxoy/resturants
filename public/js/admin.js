@@ -218,6 +218,24 @@ const RESOURCES = {
       { name: 'sort_order', label: 'displayOrder', type: 'number', default: 0 },
     ],
   },
+  notifications: {
+    title: 'navNotifications', singular: 'pushMessage', endpoint: '/api/admin/push-messages',
+    columns: [
+      ['colSendTime', (r) => `<strong class="num">${esc(r.send_time)}</strong>`],
+      ['colName', (r) => `${bilingual(r, 'title')}<div class="small muted">${esc(loc(r, 'body'))}</div>`],
+      ['lastSent', (r) => esc(r.last_sent_on || t('notYet'))],
+      ['colStatus', active],
+      ['', (r) => `<button class="btn sm" data-send="${r.id}">${t('sendNow')}</button>`],
+    ],
+    fields: [
+      { name: 'send_time', label: 'sendTime', type: 'time', required: true, default: '10:00' },
+      { name: 'title', label: 'pushTitleEn', dir: 'ltr', wide: true },
+      { name: 'title_ar', label: 'pushTitleAr', dir: 'rtl', wide: true },
+      { name: 'body', label: 'pushBodyEn', type: 'textarea', dir: 'ltr' },
+      { name: 'body_ar', label: 'pushBodyAr', type: 'textarea', dir: 'rtl' },
+      { name: 'active', label: 'pushActive', type: 'checkbox', default: true },
+    ],
+  },
   users: {
     title: 'navUsers', singular: 'user', endpoint: '/api/admin/users',
     columns: [
@@ -290,7 +308,7 @@ async function renderResource(key) {
     openForm(null);
   };
   main.onclick = async (e) => {
-    const el = e.target.closest('[data-edit],[data-del],[data-kick],[data-qr],#print-qr');
+    const el = e.target.closest('[data-edit],[data-del],[data-kick],[data-send],[data-qr],#print-qr');
     if (!el) return;
     if (el.dataset.edit) openForm(rows.find((r) => String(r.id) === el.dataset.edit));
     if (el.dataset.del) {
@@ -306,6 +324,14 @@ async function renderResource(key) {
         if (self) { location.href = '/login'; return; }
         toast(t('loggedOutDevices', { n: devices }), 'ok');
         await reload();
+      } catch (err) { toast(err.message, 'error'); }
+    }
+    if (el.dataset.send) {
+      const { subscribers } = await api('GET', '/api/admin/push/stats');
+      if (!(await App.confirm(t('pushSendConfirm'), t('pushSendWarn', { n: subscribers }), t('sendNow')))) return;
+      try {
+        const r = await api('POST', `${R.endpoint}/${el.dataset.send}/send`);
+        toast(r.failed ? t('pushSentFailed', r) : t('pushSent', r), r.failed ? 'error' : 'ok');
       } catch (err) { toast(err.message, 'error'); }
     }
     if (el.dataset.qr) showQr(rows.find((r) => String(r.id) === el.dataset.qr), reload);
@@ -668,6 +694,12 @@ const PAGES = {
   categories: () => renderResource('categories'),
   products: () => renderResource('products'),
   users: () => renderResource('users'),
+  notifications: async () => {
+    await renderResource('notifications');
+    const { subscribers } = await api('GET', '/api/admin/push/stats');
+    main.querySelector('.page-head').insertAdjacentHTML('afterend',
+      `<div class="card pad" style="margin-bottom:14px"><strong>🔔 ${esc(t('pushSubscribers', { n: subscribers }))}</strong><div class="small muted">${esc(t('pushHelp'))}</div></div>`);
+  },
   themes: renderThemes,
   settings: renderSettings,
 };

@@ -13,6 +13,7 @@ const { HttpError } = require('../errors');
 const { orderWithItems } = require('../orders');
 const { notify } = require('../realtime');
 const { toCents, moneyOut, ORDER_MONEY } = require('../money');
+const push = require('../push');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -209,6 +210,38 @@ router.post('/users/:id/logout-all', (req, res) => {
   if (!user) throw new HttpError(404, 'notFound');
   const { changes } = db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
   res.json({ ok: true, devices: changes, self: user.id === req.user.id });
+});
+
+// ---------- notifications ----------
+crud('/push-messages', {
+  table: 'push_messages',
+  fields: {
+    title: { type: 'string', default: '' },
+    title_ar: { type: 'string', default: '' },
+    body: { type: 'string', default: '' },
+    body_ar: { type: 'string', default: '' },
+    send_time: { type: 'string', required: true, label: 'f_sendTime' },
+    active: { type: 'bool', default: 1 },
+  },
+  listSql: 'SELECT * FROM push_messages ORDER BY send_time, id',
+  beforeSave: (data, existing) => {
+    if (data.send_time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.send_time)) {
+      throw new HttpError(400, 'invalidField', { field: 'f_sendTime' });
+    }
+    const merged = { ...existing, ...data };
+    if (!merged.title && !merged.title_ar) throw new HttpError(400, 'required', { field: 'f_pushTitle' });
+    if (!merged.body && !merged.body_ar) throw new HttpError(400, 'required', { field: 'f_pushBody' });
+    // A new time means it may go out again today.
+    return data.send_time !== undefined && existing && data.send_time !== existing.send_time ? { last_sent_on: '' } : {};
+  },
+});
+
+router.get('/push/stats', (_req, res) => res.json({ subscribers: push.subscriberCount() }));
+
+router.post('/push-messages/:id/send', async (req, res) => {
+  const msg = db.prepare('SELECT * FROM push_messages WHERE id = ?').get(Number(req.params.id));
+  if (!msg) throw new HttpError(404, 'notFound');
+  res.json(await push.sendMessage(msg));
 });
 
 // ---------- themes ----------

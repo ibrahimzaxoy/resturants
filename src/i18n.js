@@ -61,6 +61,8 @@ const MESSAGES = {
     f_mode: 'Mode', f_decoration: 'Decoration',
     f_name: 'Name', f_station: 'Station', f_category: 'Category', f_price: 'Price',
     f_seats: 'Seats', f_username: 'Username', f_role: 'Role',
+    f_sendTime: 'Send at', f_pushTitle: 'Title', f_pushBody: 'Message',
+    badSubscription: 'Notifications could not be turned on in this browser',
   },
   ar: {
     badLogin: 'اسم المستخدم أو كلمة المرور غير صحيحة',
@@ -123,6 +125,8 @@ const MESSAGES = {
     f_mode: 'الوضع', f_decoration: 'الزينة',
     f_name: 'الاسم', f_station: 'مكان التحضير', f_category: 'الفئة', f_price: 'السعر',
     f_seats: 'المقاعد', f_username: 'اسم المستخدم', f_role: 'الدور',
+    f_sendTime: 'وقت الإرسال', f_pushTitle: 'العنوان', f_pushBody: 'الرسالة',
+    badSubscription: 'تعذّر تفعيل الإشعارات في هذا المتصفح',
   },
 };
 

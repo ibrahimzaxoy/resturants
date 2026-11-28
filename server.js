@@ -9,6 +9,7 @@ const { loadUser } = require('./src/auth');
 const realtime = require('./src/realtime');
 const themes = require('./src/themes');
 const backup = require('./src/backup');
+const push = require('./src/push');
 const { requestLang, translate } = require('./src/i18n');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -19,6 +20,10 @@ const server = http.createServer(app);
 realtime.init(server);
 themes.watch(realtime.notify.settings);
 backup.schedule();
+push.schedule();
+
+// Behind a local tunnel or proxy (needed for https), take the visitor's address from the forwarded header.
+app.set('trust proxy', 'loopback');
 
 app.use(express.json({ limit: '6mb' }));
 app.use(loadUser);
@@ -35,6 +40,8 @@ app.use(express.static(PUBLIC, { extensions: ['html'] }));
 
 // Customer menu opened from a table QR code.
 app.get('/m/:token', (_req, res) => res.sendFile(path.join(PUBLIC, 'menu.html')));
+// Browse-only menu, opened from a notification (no table, so no ordering or calls).
+app.get('/menu', (_req, res) => res.sendFile(path.join(PUBLIC, 'menu.html')));
 app.get('/', (_req, res) => res.redirect('/login'));
 
 // Errors thrown in routes (HttpError or unexpected) become JSON responses.

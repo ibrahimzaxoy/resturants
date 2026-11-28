@@ -1,13 +1,48 @@
 /* global App, I18N, t, Decor */
 const { api, esc, money, toast } = App;
 const loc = I18N.loc;
-const token = location.pathname.split('/').pop();
+// /m/<token> is a table's menu; /menu (opened from a notification) is browse-only.
+const token = location.pathname.startsWith('/m/') ? location.pathname.split('/').pop() : null;
 const page = document.getElementById('page');
 const fab = document.getElementById('fab');
 
 let menu = { categories: [], products: [] };
 let info = null; // { table, order, openCalls }
 let search = '';
+let pushOffer = false; // show the "get notifications?" card
+
+// Notifications need a secure page and a browser with push support (on iPhone: menu added to the home screen).
+const pushSupported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const PUSH_DISMISSED = 'pushDismissed';
+const readFlag = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const writeFlag = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
+const urlKey = (b64) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+
+async function subscribePush() {
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const { publicKey } = await api('GET', '/api/public/push/key');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(publicKey) });
+  }
+  await api('POST', '/api/public/push/subscribe', { subscription: sub.toJSON(), lang: I18N.lang });
+}
+
+async function setupPush() {
+  if (!pushSupported()) return;
+  if (Notification.permission === 'granted') {
+    // Already allowed: keep the server's copy (and language) up to date.
+    subscribePush().catch(() => {});
+  } else if (Notification.permission === 'default' && !readFlag(PUSH_DISMISSED)) {
+    pushOffer = true;
+    renderPage();
+  }
+}
 
 const STATUS_BADGE = { pending: '', preparing: 'warn', ready: 'info', served: 'ok' };
 
@@ -34,9 +69,11 @@ function renderPage() {
       <h1>${esc(name)}</h1>
       ${tagline ? `<div class="tag">${esc(tagline)}</div>` : ''}
       ${banner ? `<div><span class="festive-banner">${esc(banner)}</span></div>` : ''}
-      <div class="table-pill">📍 ${esc(t('tableN', { table: info.table.name }))}</div>
+      ${info.table ? `<div class="table-pill">📍 ${esc(t('tableN', { table: info.table.name }))}</div>` : ''}
     </header>
     ${welcome ? `<div class="card welcome">${esc(welcome)}</div>` : ''}
+    ${pushOffer ? `<div class="card welcome push-offer"><div>🔔 ${esc(t('pushAsk'))}</div>
+      <div class="row wrap" style="justify-content:center;margin-top:10px"><button class="btn primary sm" data-push="yes">${esc(t('pushYes'))}</button><button class="btn sm ghost" data-push="no">${esc(t('pushNo'))}</button></div></div>` : ''}
     <nav class="menu-nav">
       <input type="search" id="search" placeholder="${esc(t('searchTheMenu'))}" value="${esc(search)}">
       <div class="chips">${sections.map((c) => `<button class="chip" data-jump="${c.id}">${esc(loc(c, 'name'))}</button>`).join('')}</div>
@@ -70,6 +107,7 @@ function renderPage() {
 }
 
 function renderFab() {
+  if (!token) return fab.classList.add('hidden');
   const calls = info.openCalls || [];
   const items = info.order ? info.order.items : [];
   fab.classList.remove('hidden');
@@ -107,7 +145,19 @@ fab.addEventListener('click', async (e) => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
-page.addEventListener('click', (e) => {
+page.addEventListener('click', async (e) => {
+  const p = e.target.closest('[data-push]');
+  if (p) {
+    pushOffer = false;
+    renderPage();
+    if (p.dataset.push === 'no') return writeFlag(PUSH_DISMISSED, '1');
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return writeFlag(PUSH_DISMISSED, '1');
+      await subscribePush();
+      toast(t('pushOn'), 'ok');
+    } catch (err) { toast(err.message || t('pushFailed'), 'error'); }
+    return;
+  }
   const j = e.target.closest('[data-jump]');
   if (j) document.getElementById(`cat-${j.dataset.jump}`).scrollIntoView({ behavior: 'smooth' });
   const z = e.target.closest('[data-zoom]');
@@ -115,6 +165,7 @@ page.addEventListener('click', (e) => {
 });
 
 async function loadTable() {
+  if (!token) return;
   info = await api('GET', `/api/public/table/${token}`);
   renderFab();
 }
@@ -124,7 +175,10 @@ async function loadTable() {
     // Guests whose phone is in Arabic get Arabic first; otherwise the restaurant's default.
     const phoneArabic = (navigator.language || '').toLowerCase().startsWith('ar');
     await App.loadSettings({ defaultLang: phoneArabic ? 'ar' : undefined });
-    [menu, info] = await Promise.all([api('GET', '/api/public/menu'), api('GET', `/api/public/table/${token}`)]);
+    [menu, info] = await Promise.all([
+      api('GET', '/api/public/menu'),
+      token ? api('GET', `/api/public/table/${token}`) : { table: null, order: null, openCalls: [] },
+    ]);
   } catch (err) {
     page.innerHTML = `<div class="empty"><h2>😕</h2><p>${esc(err.message)}</p></div>`;
     return;
@@ -132,8 +186,9 @@ async function loadTable() {
   I18N.onChange = renderPage; // switch language without reloading the page
   renderPage();
   Decor.start(App.settings.theme);
+  setupPush();
 
-  const socket = App.connectSocket({ auth: { tableToken: token } });
+  const socket = App.connectSocket(token ? { auth: { tableToken: token } } : undefined);
   socket.on('table:changed', loadTable);
   socket.on('calls:changed', loadTable);
   socket.on('menu:changed', async () => { menu = await api('GET', '/api/public/menu'); renderPage(); });
