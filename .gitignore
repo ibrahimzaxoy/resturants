@@ -4,3 +4,4 @@ backups/
 promo/
 .env
 *.log
+logs/

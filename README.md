@@ -36,6 +36,19 @@ A login ends after 7 days without use, so screens used every day stay logged in.
 
 To start again from scratch, stop the server and delete the `data/` folder (it holds the database and uploaded images).
 
+## Start automatically with Windows
+
+On the restaurant computer, open PowerShell **as Administrator** in this folder and run:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+The server then runs in the background, with no window to close by mistake. It starts when Windows starts, even before anyone logs in, and restarts by itself within seconds if it crashes. The script also adds a firewall rule so phones can reach it. The Wi-Fi network must be set to *Private* in Windows network settings.
+Output is written to `logs\server.log`. Don't also run `npm start` while the service is installed, because both would use the same port.
+To remove it: `powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1` (as Administrator).
+Tip: in the BIOS, set "Restore on AC power loss" to *On* so the computer turns itself back on after a power cut.
+
 ## Backups
 
 The server saves a copy of the database to `backups/` when it starts and then once a day while it runs. It keeps the newest 30 copies and deletes older ones. Uploaded images are copied to `backups/uploads/`.
