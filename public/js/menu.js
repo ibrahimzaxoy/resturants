@@ -10,6 +10,14 @@ let menu = { categories: [], products: [] };
 let info = null; // { table, order, openCalls }
 let search = '';
 let pushOffer = false; // show the "get notifications?" card
+// /menu?preview=1 runs inside the admin theme editor, which sends unsaved themes to show.
+const previewMode = !token && new URLSearchParams(location.search).has('preview');
+
+function showPreviewTheme(theme) {
+  App.applyTheme({ ...App.settings, theme });
+  renderPage();
+  Decor.start(theme);
+}
 
 // Notifications need a secure page and a browser with push support (on iPhone: menu added to the home screen).
 const pushSupported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -186,6 +194,13 @@ async function loadTable() {
   I18N.onChange = renderPage; // switch language without reloading the page
   renderPage();
   Decor.start(App.settings.theme);
+  if (previewMode) {
+    window.addEventListener('message', (e) => {
+      if (e.origin === location.origin && e.source === window.parent && e.data && e.data.type === 'previewTheme') showPreviewTheme(e.data.theme);
+    });
+    window.parent.postMessage({ type: 'previewReady' }, location.origin);
+    return;
+  }
   setupPush();
 
   const socket = App.connectSocket(token ? { auth: { tableToken: token } } : undefined);

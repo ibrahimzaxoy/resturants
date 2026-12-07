@@ -534,21 +534,42 @@ function fmtRange(th) {
   return `${f(th.start_date)} – ${f(th.end_date)}${th.repeat_yearly ? ` · ${t('everyYear')}` : ''}`;
 }
 
+// A phone-sized frame showing the real customer menu. With `preview`, the theme editor drives it.
+const phoneFrameHtml = (preview) => `<div class="phone-frame"><iframe src="/menu${preview ? '?preview=1' : ''}" title="${esc(t('menuPreview'))}"></iframe></div>`;
+
+function showLiveMenu() {
+  return modal({ title: t('liveMenu'), body: `<p class="small muted" style="margin-top:0">${esc(t('liveMenuHelp'))}</p>${phoneFrameHtml(false)}`, okText: '', cancelText: t('close') });
+}
+
 function openThemeForm(row, { copy = false } = {}) {
   const start = row ? { ...row, ...(copy ? { name: `${row.name} (${t('copy')})`, name_ar: row.name_ar ? `${row.name_ar} (${t('copy')})` : '' } : {}) } : null;
   return modal({
     title: row && !copy ? t('editThing', { thing: t('one_theme') }) : t('newThing', { thing: t('one_theme') }),
     wide: true,
-    body: `<div id="theme-live"></div>
+    body: `<div class="theme-editor"><div>
+      <div id="theme-live"></div>
       <div class="form-grid">${THEME_FIELDS.map((f) => `<div style="${fullWidth(f) ? 'grid-column:1/-1' : ''}">${fieldHtml(f, start ? start[f.name] : undefined)}</div>`).join('')}</div>
-      <p class="small muted">${esc(t('themeDatesHelp'))}</p>`,
+      <p class="small muted">${esc(t('themeDatesHelp'))}</p></div>
+      <aside class="theme-phone"><div class="small muted">${esc(t('menuPreviewHelp'))}</div>${phoneFrameHtml(true)}</aside></div>`,
     onMount: (form) => {
       wireImageFields(form);
+      form.classList.add('modal-xl');
       const live = form.querySelector('#theme-live');
+      const frame = form.querySelector('.phone-frame iframe');
+      // The phone preview gets the unsaved theme; a short delay keeps colour dragging smooth.
+      let timer = null;
+      const sendToPhone = () => frame.contentWindow && frame.contentWindow.postMessage({ type: 'previewTheme', theme: readForm(form, THEME_FIELDS) }, location.origin);
+      const onReady = (e) => { if (e.source === frame.contentWindow && e.data && e.data.type === 'previewReady') sendToPhone(); };
+      window.addEventListener('message', onReady);
+      // The modal removes the form when it closes; stop listening then.
+      new MutationObserver((_, obs) => { if (!form.isConnected) { window.removeEventListener('message', onReady); obs.disconnect(); } })
+        .observe(document.body, { childList: true });
       const draw = () => {
         const v = readForm(form, THEME_FIELDS);
         live.innerHTML = themePreview(v);
         form.elements.decoration_emojis.closest('div').style.display = v.decoration === 'custom' ? '' : 'none';
+        clearTimeout(timer);
+        timer = setTimeout(sendToPhone, 150);
       };
       form.addEventListener('input', draw);
       form.addEventListener('change', draw);
@@ -565,7 +586,7 @@ function openThemeForm(row, { copy = false } = {}) {
 async function renderThemes() {
   const [list, st] = await Promise.all([api('GET', '/api/admin/themes'), api('GET', '/api/admin/theme-state')]);
   main.innerHTML = `
-    <div class="page-head"><h1>${t('navThemes')}</h1><button class="btn primary" id="add-theme">+ ${t('addThing', { thing: t('one_theme') })}</button></div>
+    <div class="page-head"><h1>${t('navThemes')}</h1><button class="btn" id="live-menu">📱 ${t('liveMenu')}</button><button class="btn primary" id="add-theme">+ ${t('addThing', { thing: t('one_theme') })}</button></div>
     <div class="card pad" style="margin-bottom:16px">
       <label class="check"><input type="checkbox" id="theme-auto" ${st.auto ? 'checked' : ''}> ${t('themeAuto')}</label>
       <p class="small muted" style="margin:6px 0 0">${esc(t('themeAutoHelp'))}</p>
@@ -589,6 +610,7 @@ async function renderThemes() {
 
   const byId = (id) => list.find((th) => String(th.id) === String(id));
   document.getElementById('add-theme').onclick = async () => { if (await openThemeForm(null)) renderThemes(); };
+  document.getElementById('live-menu').onclick = showLiveMenu;
   document.getElementById('theme-auto').onchange = async (e) => {
     try { await api('PUT', '/api/admin/theme-auto', { auto: e.target.checked }); await App.loadSettings(); renderThemes(); } catch (err) { toast(err.message, 'error'); }
   };
